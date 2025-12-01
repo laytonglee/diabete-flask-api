@@ -3,13 +3,21 @@ from flask_cors import CORS
 import pickle
 import numpy as np
 import os
+import boto3
+from datetime import datetime
+import json
 
-# Load trained model
 with open("gradient_boost.pkl", "rb") as f:
     model = pickle.load(f)
 
+
 app = Flask(__name__)
 CORS(app)
+
+
+S3_BUCKET = "diabete-api-bucket"  # Your bucket name
+s3_client = boto3.client("s3")
+
 
 @app.route("/")
 def home():
@@ -41,14 +49,34 @@ def predict():
         # Make prediction
         prediction = model.predict(features)
 
-        return jsonify({
+        # -------------------------------
+        # Save input + prediction to S3
+        # -------------------------------
+        record = {
             "input": {
                 "age": age,
                 "bmi": bmi,
                 "HbA1c_level": hba1c,
                 "blood_glucose_level": glucose
             },
-            "diabetes_prediction": int(prediction[0])
+            "prediction": int(prediction[0]),
+            "timestamp": str(datetime.now())
+        }
+
+        file_name = f"prediction_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        try:
+            s3_client.put_object(
+                Bucket=S3_BUCKET,
+                Key=file_name,
+                Body=json.dumps(record)
+            )
+        except Exception as e:
+            print("⚠️ Warning: Could not save to S3:", e)
+
+        # Return prediction
+        return jsonify({
+            "input": record["input"],
+            "diabetes_prediction": record["prediction"]
         })
 
     except Exception as e:
@@ -56,6 +84,5 @@ def predict():
 
 
 if __name__ == "__main__":
-    # EC2 requires 0.0.0.0
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port)
