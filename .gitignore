@@ -1,0 +1,18 @@
+# Ignore Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Ignore virtual environments (if any)
+.venv/
+.virtual_documents/
+
+# Ignore temporary Word documents
+~$*.docx
+*.docx
+
+# Ignore Python cache files
+__pycache__/
+*.pyc
+
+# Ignore system files
+.DS_Store
+Thumbs.db
